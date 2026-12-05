@@ -2,6 +2,8 @@
 
 Herramienta de análisis y operación sobre los retrasos de llegada en aeropuertos españoles en 2024 y 2025, construida con datos públicos de Eurocontrol.
 
+**Demo en vivo: https://retrasos-aereos.vercel.app**
+
 ## La pregunta
 
 Un responsable de operaciones quiere reducir los retrasos. Antes de invertir en nada necesita saber **qué tipo de problema tiene cada aeropuerto**, porque no se arregla igual un aeropuerto que se colapsa cuatro días al año por tormentas que uno que pierde minutos todos los días por falta de capacidad.
