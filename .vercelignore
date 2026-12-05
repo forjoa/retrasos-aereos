@@ -1,6 +1,6 @@
 # Solo se despliegan la app y la API; la ingesta (Python) se ejecuta en local
-src/
-tests/
-requirements.txt
-data/
-.venv/
+/src/
+/tests/
+/requirements.txt
+/data/
+/.venv/
