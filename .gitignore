@@ -3,3 +3,6 @@ data/
 __pycache__/
 app/node_modules/
 app/dist/
+.env
+.vercel/
+node_modules/

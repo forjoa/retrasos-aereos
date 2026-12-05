@@ -1,0 +1,8 @@
+{
+  "name": "retrasos-aereos",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test tests/", "typecheck": "tsc --noEmit -p ." },
+  "dependencies": { "@neondatabase/serverless": "^1.0.0" },
+  "devDependencies": { "typescript": "^5.8.0", "@types/node": "^24.0.0" }
+}

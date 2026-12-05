@@ -30,20 +30,21 @@ Para cada aeropuerto, la app muestra su perfil y su evolución mes a mes, las ca
 ## Cómo está hecho
 
 ```
-Eurocontrol CSV ──► ingest.py ──► DuckDB ──► server.py (API) ──► app React/TS
-                    limpieza        modelo       lectura y          consola de
-                    y control       de objetos   acciones           operaciones
-                    de calidad
+Eurocontrol CSV ─► ingest.py + DuckDB ─► load_postgres.py ─► Neon Postgres ─► Vercel Function (TS) ─► app React/TS
+                   limpieza, modelo y                        datos servidos    API de lectura         consola de
+                   control de calidad                        e incidencias     y acciones             operaciones
 ```
 
-**Modelo de datos** (`src/model.sql` y `src/ingest.py`):
+**Por qué DuckDB y Postgres a la vez.** DuckDB hace el trabajo analítico (leer CSV, despivotar, agregar) en local y en segundos. Postgres sirve los datos y guarda las incidencias, porque las acciones de escritura necesitan una base de datos transaccional y siempre disponible. Es la separación clásica entre procesado (OLAP) y servicio (OLTP).
+
+**Modelo de datos** (`src/model.sql`, `src/ingest.py` y `src/load_postgres.py`):
 
 - `airport`: aeropuerto (ICAO, nombre, país)
 - `delay_cause`: código de causa ATFM con su familia (meteorología, ATC, aeropuerto, otros)
 - `airport_day`: llegadas y minutos de retraso de un aeropuerto en un día
 - `airport_day_cause`: minutos de un aeropuerto-día atribuidos a cada causa (el CSV ancho, pasado a filas)
 - `airport_profile`: vista derivada con la clasificación agudo, crónico o mixto
-- `incident`: lo que escriben los analistas. Sobrevive a cada nueva ingesta.
+- `incident`: lo que escriben los analistas, solo en Postgres. Sobrevive a cada nueva carga. En la demo pública se borra a las 24 h y tiene un tope de 200.
 
 **Reglas de clasificación**:
 - **Agudo**: al menos el 50 % del retraso es meteorológico y al menos el 25 % se concentra en los 10 peores días.
@@ -55,7 +56,7 @@ Eurocontrol CSV ──► ingest.py ──► DuckDB ──► server.py (API) �
 - **Fuente de datos.** El plan inicial era OpenSky, pero no tiene horarios programados, así que no permite calcular retrasos. Además, su histórico de vuelos exige cuenta. Eurocontrol publica el retraso ya atribuido a una causa, que es justo lo que responde al *porqué*.
 - **Codificación.** El CSV mezcla líneas en UTF-8 y en Latin-1, y salía «MÃ¡laga». Se decodifica línea a línea.
 - **Control de calidad.** Al cargar se comprueba que la suma por causas cuadra con el total de cada día. Hoy cuadra en los 201.702 aeropuerto-día.
-- **Stack.** DuckDB y la librería estándar de Python en el backend: cero infraestructura, cabe en un portátil y se puede migrar a Postgres si hiciera falta.
+- **Stack.** La primera versión servía la API desde DuckDB con Python. Para desplegarla sin servidor se separó el servicio en Postgres (Neon) y una única Vercel Function en TypeScript, con un router interno.
 
 ## Límites
 
@@ -71,13 +72,21 @@ Eurocontrol CSV ──► ingest.py ──► DuckDB ──► server.py (API) �
 ## Ejecutar
 
 ```bash
+# 1. Datos: descarga, limpia y modela en DuckDB; después publica en Postgres
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-.venv/bin/python src/ingest.py            # descarga los datos (~1 MB) y construye data/retrasos.duckdb
-(cd app && npm install && npm run build)
-.venv/bin/python src/server.py            # http://localhost:8000
-.venv/bin/python -m unittest discover tests
+.venv/bin/python src/ingest.py
+echo 'DATABASE_URL=postgresql://...' > .env     # cualquier Postgres; la demo usa Neon
+.venv/bin/python src/load_postgres.py
+
+# 2. API y app
+npm install && npm --prefix app install
+npx vercel dev                                  # http://localhost:3000
+
+# Tests
+.venv/bin/python -m unittest discover tests     # modelo en DuckDB
+npm test && npm run typecheck                   # validación de la API
 ```
 
-Para desarrollar el frontend: `server.py` en una terminal y `cd app && npm run dev` en otra. Vite redirige `/api` al puerto 8000.
+En Vercel basta con definir `DATABASE_URL`. `vercel.json` construye la app y reescribe `/api/*` a la función.
 
 Fuente: [Eurocontrol, Airport arrival ATFM delays](https://ansperformance.eu/).
